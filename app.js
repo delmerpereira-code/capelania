@@ -2498,17 +2498,16 @@ function renderEquipesMgr() {
     return;
   }
   ls.innerHTML = lista.map((eq, i) => {
-    const nome  = eq.equipe || eq.nome || '';
-    const dia   = eq.diaSemana || '';
-    const hora  = eq.hora || '';
+    const nome  = eq.nome  || eq.equipe || '';
+    const hosp  = eq.hospital   || '';
+    const dia   = eq.diaSemana  || '';
     const lider = eq.liderMatricula || '';
-    // índice real no S.eqList para editar/excluir corretamente após sort
     const realIdx = S.eqList.indexOf(eq);
     return `<div style="background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:8px;border:1.5px solid var(--g2);display:flex;align-items:center;gap:12px">
       <div style="flex:1;min-width:0">
         <div style="font-size:16px;font-weight:700;color:var(--navy)">${nome}</div>
         <div style="font-size:12px;color:var(--g5);margin-top:3px">
-          ${dia ? '📅 '+dia : ''} ${hora ? '🕐 '+hora : ''} ${lider ? '· Líder mat: '+lider : ''}
+          ${hosp ? '🏥 '+hosp : ''} ${dia ? '· 📅 '+dia : ''} ${lider ? '· 👤 '+lider : ''}
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
@@ -2522,9 +2521,9 @@ function renderEquipesMgr() {
 function abrirNovaEquipe() {
   S._editEqIdx = null;
   $('eq-form-titulo').textContent = 'Nova Equipe';
-  $('eq-f-nome').value = '';
-  $('eq-f-dia').value  = '';
-  $('eq-f-hora').value = '';
+  $('eq-f-nome').value  = '';
+  $('eq-f-hosp').value  = '';
+  $('eq-f-dia').value   = '';
   $('eq-f-lider').value = '';
   $('sh-eq-form').classList.add('on');
 }
@@ -2534,17 +2533,17 @@ function abrirEditEquipe(idx) {
   if(!eq) return;
   S._editEqIdx = idx;
   $('eq-form-titulo').textContent = 'Editar Equipe';
-  $('eq-f-nome').value  = eq.equipe || eq.nome || '';
-  $('eq-f-dia').value   = eq.diaSemana || '';
-  $('eq-f-hora').value  = eq.hora || '';
+  $('eq-f-nome').value  = eq.nome  || eq.equipe || '';
+  $('eq-f-hosp').value  = eq.hospital   || '';
+  $('eq-f-dia').value   = eq.diaSemana  || '';
   $('eq-f-lider').value = eq.liderMatricula || '';
   $('sh-eq-form').classList.add('on');
 }
 
 async function salvarEquipeForm() {
   const nome  = $('eq-f-nome').value.trim();
+  const hosp  = $('eq-f-hosp').value.trim();
   const dia   = $('eq-f-dia').value.trim();
-  const hora  = $('eq-f-hora').value.trim();
   const lider = $('eq-f-lider').value.trim();
   if(!nome) { msg('Informe o nome da equipe.', 'er'); return; }
 
@@ -2554,7 +2553,7 @@ async function salvarEquipeForm() {
       // Nova equipe
       await callScript({
         acao: 'salvarEquipe',
-        dados: encodeURIComponent(JSON.stringify({ equipe: nome, diaSemana: dia, hora, liderMatricula: lider }))
+        dados: encodeURIComponent(JSON.stringify({ nome, hospital: hosp, diaSemana: dia, liderMatricula: lider }))
       });
       msg('✅ Equipe cadastrada!', 'ok');
     } else {
@@ -2563,9 +2562,8 @@ async function salvarEquipeForm() {
       await callScript({
         acao: 'atualizarEquipe',
         dados: encodeURIComponent(JSON.stringify({
-          row: eq.row,
-          id:  eq.id,
-          equipe: nome, diaSemana: dia, hora, liderMatricula: lider
+          row: eq.row, id: eq.id,
+          nome, hospital: hosp, diaSemana: dia, liderMatricula: lider
         }))
       });
       msg('✅ Equipe atualizada!', 'ok');
