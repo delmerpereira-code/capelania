@@ -2504,7 +2504,7 @@ function renderEquipesMgr() {
     const hosp  = eq.hospital   || '';
     const dia   = eq.diaSemana  || '';
     const lider = eq.liderMatricula || '';
-    const realIdx = S.eqList.indexOf(eq);
+    const eqId  = eq.id || '';
     return `<div style="background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:8px;border:1.5px solid var(--g2);display:flex;align-items:center;gap:12px">
       <div style="flex:1;min-width:0">
         <div style="font-size:16px;font-weight:700;color:var(--navy)">${nome}</div>
@@ -2513,8 +2513,8 @@ function renderEquipesMgr() {
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0">
-        <button onclick="abrirEditEquipe(${realIdx})" style="border:none;background:var(--g2);color:var(--navy);border-radius:8px;padding:7px 10px;font-size:14px;cursor:pointer">✏️</button>
-        <button onclick="confirmarExcluirEquipe(${realIdx})" style="border:none;background:#fee2e2;color:#991b1b;border-radius:8px;padding:7px 10px;font-size:14px;cursor:pointer">🗑️</button>
+        <button onclick="abrirEditEquipe('${eqId}')" style="border:none;background:var(--g2);color:var(--navy);border-radius:8px;padding:7px 10px;font-size:14px;cursor:pointer">✏️</button>
+        <button onclick="confirmarExcluirEquipe('${eqId}')" style="border:none;background:#fee2e2;color:#991b1b;border-radius:8px;padding:7px 10px;font-size:14px;cursor:pointer">🗑️</button>
       </div>
     </div>`;
   }).join('');
@@ -2530,10 +2530,10 @@ function abrirNovaEquipe() {
   $('sh-eq-form').classList.add('on');
 }
 
-function abrirEditEquipe(idx) {
-  const eq = S.eqList[idx];
+function abrirEditEquipe(id) {
+  const eq = S.eqList.find(e => e.id === id);
   if(!eq) return;
-  S._editEqIdx = idx;
+  S._editEqIdx = id;
   $('eq-form-titulo').textContent = 'Editar Equipe';
   $('eq-f-nome').value  = eq.nome  || eq.equipe || '';
   $('eq-f-hosp').value  = eq.hospital   || '';
@@ -2560,11 +2560,11 @@ async function salvarEquipeForm() {
       msg('✅ Equipe cadastrada!', 'ok');
     } else {
       // Editar equipe existente
-      const eq = S.eqList[S._editEqIdx];
+      const eq = S.eqList.find(e => e.id === S._editEqIdx);
       await callScript({
         acao: 'atualizarEquipe',
         dados: encodeURIComponent(JSON.stringify({
-          row: eq.row, id: eq.id,
+          id: eq.id,
           nome, hospital: hosp, diaSemana: dia, liderMatricula: lider
         }))
       });
@@ -2579,13 +2579,14 @@ async function salvarEquipeForm() {
   }
 }
 
-async function confirmarExcluirEquipe(idx) {
-  const eq = S.eqList[idx];
+async function confirmarExcluirEquipe(id) {
+  const eq = S.eqList.find(e => e.id === id);
   if(!eq) return;
   if(!confirm('Excluir a equipe "' + (eq.equipe||eq.nome||'') + '"?\n\nOs membros vinculados a ela não serão apagados.')) return;
   load('Excluindo...');
   try {
-    await callScript({ acao: 'excluirEquipe', id: eq.id });
+    console.log('excluir eq:', JSON.stringify(eq));
+  await callScript({ acao: 'excluirEquipe', id: eq.id });
     unload();
     msg('✅ Equipe excluída.', 'ok');
     await loadEquipes();
