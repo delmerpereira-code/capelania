@@ -2586,8 +2586,10 @@ async function confirmarExcluirEquipe(id) {
   load('Excluindo...');
   try {
     console.log('excluir eq:', JSON.stringify(eq));
-  await callScript({ acao: 'excluirEquipe', id: eq.id });
+    const res = await callScript({ acao: 'excluirEquipe', id: eq.id });
+    console.log('excluir res:', JSON.stringify(res));
     unload();
+    if(res && res.erro) { msg('Erro: ' + res.erro, 'er'); return; }
     msg('✅ Equipe excluída.', 'ok');
     await loadEquipes();
   } catch(e) {
