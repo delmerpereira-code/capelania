@@ -844,8 +844,13 @@ async function salvarDec() {
     tel,integ?'S':'N',integ?'':mot,integ?det:'',sem,''];
   load('Salvando...');
   try {
-    await gravar('Decisões', vals);
+    const res = await callScript({acao:'gravar', aba: encodeURIComponent('Decisões'), dados: encodeURIComponent(JSON.stringify(vals))});
     unload();
+    // Bloquear duplicata: mesmo telefone na mesma semana
+    if (res && res.erro === 'duplicata_decisao') {
+      msg('⚠️ Já existe decisão registrada para este telefone nesta semana.', 'er');
+      return;
+    }
     // Adicionar à sessão local e renderizar — NÃO fechar o sheet
     S.decSession.push({nm, assistido:S.dec.assistido, integ, tel});
     renderSessao();
