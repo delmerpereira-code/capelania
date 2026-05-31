@@ -2,3 +2,5 @@
 - GitHub (app.js, index.html) = frontend — servido pelo GitHub Pages
 - URL do app: https://delmerpereira-code.github.io/capelania/
 - URL do Apps Script: https://script.google.com/macros/s/AKfycbyU9YZ5aTr3oor26IyElApioM2nK15ifBY7xxPNlUiO7jS_tkAsvv97oj95X0XhFNkphQ/exec
+- Planilha: 17U6MBGBF63jxObmBzRprtIr3I3nlDsbZEMJWC-mr0lo
+- Aba Decisões: col J=Telefone (índice 9), col N=Semana (índice 13)
