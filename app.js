@@ -2585,7 +2585,7 @@ async function confirmarExcluirEquipe(idx) {
   if(!confirm('Excluir a equipe "' + (eq.equipe||eq.nome||'') + '"?\n\nOs membros vinculados a ela não serão apagados.')) return;
   load('Excluindo...');
   try {
-    await callScript({ acao: 'excluirEquipe', row: eq.row });
+    await callScript({ acao: 'excluirEquipe', id: eq.id });
     unload();
     msg('✅ Equipe excluída.', 'ok');
     await loadEquipes();
