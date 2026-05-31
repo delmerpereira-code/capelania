@@ -1,0 +1,4 @@
+- Apps Script (Code.gs) = backend/roteador — é o que roda
+- GitHub (app.js, index.html) = frontend — servido pelo GitHub Pages
+- URL do app: https://delmerpereira-code.github.io/capelania/
+- URL do Apps Script: https://script.google.com/macros/s/AKfycbyU9YZ5aTr3oor26IyElApioM2nK15ifBY7xxPNlUiO7jS_tkAsvv97oj95X0XhFNkphQ/exec
