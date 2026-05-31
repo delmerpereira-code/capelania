@@ -842,12 +842,32 @@ async function salvarDec() {
   const vals = [gId(),hS,S.user.matricula||S.user.codigo,S.user.nome,S.equipe,dvS,
     S.dec.assistido,nm,S.dec.sexo==='Masculino'?'M':'F',
     tel,integ?'S':'N',integ?'':mot,integ?det:'',sem,''];
+  // Validar duplicata NO FRONTEND
+  if(integ && tel) {
+    const telNum = tel.replace(/\D/g,'');
+    // 1) Verificar nas decisões da sessão atual
+    const dupSessao = S.decSession.find(d => d.tel && d.tel.replace(/\D/g,'') === telNum);
+    if(dupSessao) {
+      msg('⚠️ Já existe decisão registrada para este telefone nesta semana.', 'er');
+      return;
+    }
+    // 2) Verificar nas decisões da semana já carregadas (S._decMap)
+    if(S._decMap) {
+      const dupSemana = Object.values(S._decMap).find(d =>
+        d.tel && d.tel.toString().replace(/\D/g,'') === telNum
+      );
+      if(dupSemana) {
+        msg('⚠️ Já existe decisão registrada para este telefone nesta semana.', 'er');
+        return;
+      }
+    }
+  }
   load('Salvando...');
   try {
     const res = await callScript({acao:'gravar', aba:'Decisões', dados: JSON.stringify(vals)});
     unload();
     console.log('GRAVAR RES:', JSON.stringify(res));
-    // Bloquear duplicata: mesmo telefone na mesma semana
+    // Bloquear duplicata retornada pelo servidor
     if (res && res.erro === 'duplicata_decisao') {
       msg('⚠️ Já existe decisão registrada para este telefone nesta semana.', 'er');
       return;
