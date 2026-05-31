@@ -2477,8 +2477,10 @@ async function loadEquipes() {
   if(!ls) return;
   ls.innerHTML = '<div class="empty"><div class="ei">⏳</div><p>Carregando equipes...</p></div>';
   try {
-    const eqs = await lerEquipes();
-    S.eqList = eqs;
+    // Sempre recarregar do servidor para garantir row/id atualizados
+    const r = await callScript({acao:'lerEquipes'});
+    console.log('lerEquipes result:', JSON.stringify(r).substr(0,200));
+    S.eqList = r.values || [];
     renderEquipesMgr();
   } catch(e) {
     ls.innerHTML = `<div class="empty"><div class="ei">⚠️</div><p>Erro: ${e.message}</p></div>`;
