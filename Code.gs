@@ -11,11 +11,12 @@ function doGet(e) {
       case 'lerDecisoesSemana': r = lerDecisoesSemana_(); break;
       case 'gravar':
         var ss = SpreadsheetApp.openById(ID);
-        var sh = ss.getSheetByName(p.aba);
+        var abaNome = (p.aba === 'Decisoes') ? 'Decisões' : p.aba;
+        var sh = ss.getSheetByName(abaNome);
         if(!sh) throw new Error('Aba nao encontrada: '+p.aba);
         var valsGravar = JSON.parse(decodeURIComponent(p.dados));
         // Validar duplicata de telefone na mesma semana (apenas aba Decisões)
-        if(p.aba === 'Decisões') {
+        if(p.aba === 'Decisões' || p.aba === 'Decisoes') {
           var telNovo = (valsGravar[9] || '').toString().replace(/\D/g, '');
           var semNovo = (valsGravar[13] || '').toString().trim();
           if(telNovo !== '') {
@@ -34,7 +35,7 @@ function doGet(e) {
         }
         sh.appendRow(valsGravar);
         // Garantir fórmulas auxiliares na aba Decisões
-        if(p.aba === 'Decisões') garantirFormulas_(ss);
+        if(abaNome === 'Decisões') garantirFormulas_(ss);
         r = {status:'ok'}; break;
       case 'atualizar':
         var ss2 = SpreadsheetApp.openById(ID);
