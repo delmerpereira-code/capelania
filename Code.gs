@@ -13,7 +13,26 @@ function doGet(e) {
         var ss = SpreadsheetApp.openById(ID);
         var sh = ss.getSheetByName(p.aba);
         if(!sh) throw new Error('Aba nao encontrada: '+p.aba);
-        sh.appendRow(JSON.parse(decodeURIComponent(p.dados)));
+        var valsGravar = JSON.parse(decodeURIComponent(p.dados));
+        // Validar duplicata de telefone na mesma semana (apenas aba Decisões)
+        if(p.aba === 'Decisões') {
+          var telNovo = (valsGravar[9] || '').toString().replace(/\D/g, '');
+          var semNovo = (valsGravar[13] || '').toString().trim();
+          if(telNovo !== '') {
+            var dadosDec = sh.getDataRange().getValues();
+            for(var di = 1; di < dadosDec.length; di++) {
+              var telLinha = (dadosDec[di][9] || '').toString().replace(/\D/g, '');
+              var semLinha = (dadosDec[di][13] || '').toString().trim();
+              if(telLinha === telNovo && semLinha === semNovo) {
+                var nomeDup = (dadosDec[di][7] || 'desconhecido').toString().trim();
+                r = {erro:'duplicata_decisao', nome: nomeDup};
+                break;
+              }
+            }
+            if(r && r.erro) break;
+          }
+        }
+        sh.appendRow(valsGravar);
         // Garantir fórmulas auxiliares na aba Decisões
         if(p.aba === 'Decisões') garantirFormulas_(ss);
         r = {status:'ok'}; break;
