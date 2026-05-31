@@ -142,7 +142,7 @@ async function lerEquipes() {
   return r.values || [];
 }
 async function gravar(aba, vals) {
-  await callScript({acao:'gravar', aba, dados: encodeURIComponent(JSON.stringify(vals))});
+  await callScript({acao:'gravar', aba, dados: JSON.stringify(vals)});
   return true;
 }
 async function atualizar(aba, linha, vals) {
@@ -844,13 +844,8 @@ async function salvarDec() {
     tel,integ?'S':'N',integ?'':mot,integ?det:'',sem,''];
   load('Salvando...');
   try {
-    const res = await callScript({acao:'gravar', aba: 'Decisoes', dados: encodeURIComponent(JSON.stringify(vals))});
+    const res = await gravar('Decisões', vals);
     unload();
-    // Bloquear duplicata: mesmo telefone na mesma semana
-    if (res && res.erro === 'duplicata_decisao') {
-      msg('⚠️ Já existe decisão registrada para este telefone nesta semana.', 'er');
-      return;
-    }
     // Adicionar à sessão local e renderizar — NÃO fechar o sheet
     S.decSession.push({nm, assistido:S.dec.assistido, integ, tel});
     renderSessao();
