@@ -846,6 +846,7 @@ async function salvarDec() {
   try {
     const res = await callScript({acao:'gravar', aba:'Decisões', dados: JSON.stringify(vals)});
     unload();
+    console.log('GRAVAR RES:', JSON.stringify(res));
     // Bloquear duplicata: mesmo telefone na mesma semana
     if (res && res.erro === 'duplicata_decisao') {
       msg('⚠️ Já existe decisão registrada para este telefone nesta semana.', 'er');
