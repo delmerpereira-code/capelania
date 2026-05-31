@@ -266,6 +266,12 @@ function startSession() {
   // Buscar foto do usuário logado
   buscarFotoUsuario();
   verificarPresencaHoje();
+  // Pré-carregar decisões da semana em background para validação de duplicatas
+  callScript({acao:'lerDecisoesSemana'}).then(dados => {
+    const lista = dados.values || [];
+    S._decMap = {};
+    lista.forEach(d => { const uid=(d.linha||'')+'_'+(d.id||''); S._decMap[uid]=d; });
+  }).catch(()=>{});
 
   // Gravar log de acesso — silencioso, sem bloquear o app
   try {
