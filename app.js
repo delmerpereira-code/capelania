@@ -868,6 +868,8 @@ async function salvarDec() {
       }
     }
   }
+  if(S._salvandoDec){ msg('Aguarde, salvando...','er'); return; }
+  S._salvandoDec = true;
   load('Salvando...');
   try {
     const res = await callScript({acao:'gravar', aba:'Decisões', dados: JSON.stringify(vals)});
@@ -887,6 +889,7 @@ async function salvarDec() {
     // Recarregar lista da semana em background
     loadDecSemana();
   } catch(e){ unload(); msg('Erro: '+e.message,'er'); }
+  finally { S._salvandoDec = false; }
 }
 
 // ═══════════════════════════════════════
