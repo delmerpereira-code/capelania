@@ -1960,17 +1960,55 @@ async function loadResumo() {
       ls.innerHTML = '<div class="empty"><div class="ei">📊</div><p>Nenhum resumo ainda.<br>Toque + para criar.</p></div>';
       return;
     }
-    // Agrupar por data
-    const grupos = {}, ordem = [];
-    lista.forEach(r => {
-      if(!grupos[r.data]){ grupos[r.data]=[]; ordem.push(r.data); }
-      grupos[r.data].push(r);
+
+    // Filtrar apenas semana atual (dom a sáb)
+    const hoje = new Date();
+    const dom  = new Date(hoje); dom.setDate(hoje.getDate()-hoje.getDay()); dom.setHours(0,0,0,0);
+    const sab  = new Date(dom);  sab.setDate(dom.getDate()+6);             sab.setHours(23,59,59,999);
+
+    function parseDataBR(s) {
+      if(!s) return null;
+      const p = s.split('/');
+      if(p.length===3) return new Date(parseInt(p[2]),parseInt(p[1])-1,parseInt(p[0]));
+      return new Date(s);
+    }
+
+    const listaSemana = lista.filter(r => {
+      const d = parseDataBR(r.data);
+      return d && d >= dom && d <= sab;
     });
+
+    if(!listaSemana.length){
+      ls.innerHTML = '<div class="empty"><div class="ei">📊</div><p>Nenhum resumo esta semana.<br>Toque + para criar.</p></div>';
+      S._resumos = lista;
+      return;
+    }
+
+    // Ordenar por dia da semana Dom(0) → Sáb(6), depois por equipe
+    const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+    listaSemana.sort((a,b) => {
+      const da = parseDataBR(a.data), db = parseDataBR(b.data);
+      const difDia = da.getDay() - db.getDay();
+      if(difDia !== 0) return difDia;
+      return a.equipe.localeCompare(b.equipe);
+    });
+
+    // Agrupar por data — mantendo ordem Dom→Sáb
+    const grupos = {}, ordem = [];
+    listaSemana.forEach(r => {
+      const d   = parseDataBR(r.data);
+      const key = r.data;
+      const dia = DIAS[d.getDay()];
+      if(!grupos[key]){ grupos[key]={dia, itens:[]}; ordem.push(key); }
+      grupos[key].itens.push(r);
+    });
+
     ls.innerHTML = ordem.map(data => `
-      <div class="eq-hdr"><span>📅 ${data}</span>
-        <span class="eq-cnt">${grupos[data].reduce((s,r)=>s+r.total,0)}</span>
+      <div class="eq-hdr">
+        <span>📅 ${grupos[data].dia} · ${data}</span>
+        <span class="eq-cnt">${grupos[data].itens.reduce((s,r)=>s+r.total,0)}</span>
       </div>
-      ${grupos[data].map(r => {
+      ${grupos[data].itens.map(r => {
         const temFoto = r.foto && r.foto.indexOf('http')===0;
         return `<div class="mrow" onclick="abrirDetResumo('${r.id}')" style="gap:12px;padding:14px">
           <div style="width:56px;height:56px;border-radius:10px;background:var(--g2);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center">
@@ -1985,6 +2023,7 @@ async function loadResumo() {
           <span style="color:var(--g3);font-size:20px">›</span>
         </div>`;
       }).join('')}`).join('');
+
     S._resumos = lista;
   } catch(e) {
     ls.innerHTML = `<div class="empty"><div class="ei">⚠️</div><p>Erro: ${e.message}</p></div>`;
@@ -2428,6 +2467,19 @@ async function loadRelPresenca() {
     if(d.erro){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>${d.erro}</p></div>`; return; }
     const lista   = d.values   || [];
     const semanas = d.semanas  || [];
+
+    // Ordenar equipes por dia da semana Dom(0)→Sáb(6) baseado no nome da equipe
+    // Padrão do nome: "HPS 28 de Agosto - Seg 15h às 16h" — extrair dia abreviado
+    const ORDEM_DIAS = {dom:0, seg:1, ter:2, qua:3, qui:4, sex:5, sab:6, sáb:6};
+    function diaOrdem(nomeEquipe) {
+      const m = (nomeEquipe||'').toLowerCase().match(/[-–]\s*(dom|seg|ter|qua|qui|sex|sab|sáb)/);
+      return m ? (ORDEM_DIAS[m[1]]??9) : 9;
+    }
+    lista.sort((a,b) => {
+      const dA = diaOrdem(a.equipe), dB = diaOrdem(b.equipe);
+      if(dA !== dB) return dA - dB;
+      return a.equipe.localeCompare(b.equipe);
+    });
 
     if(!lista.length){
       ls.innerHTML='<div class="empty"><div class="ei">📋</div><p>Nenhum dado de presença disponível.</p></div>';
