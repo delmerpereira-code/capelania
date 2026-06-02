@@ -1378,28 +1378,24 @@ async function salvarEditDec() {
   if(d.integ && !tel){ msg('Informe o telefone.','er'); return; }
   // Reconstruir linha completa — mesma ordem das colunas da planilha
   const orig = (S._decMap||{})[S._editDecUid];
-  const vals = [
-    orig.id||'',        // A = ID
-    orig.data||'',      // B = CarimboData
-    orig.matriculaCapelao||'', // C = MatCapelao
-    orig.capelao||'',   // D = NomeCapelao
-    orig.equipe||'',    // E = Equipe
-    orig.dataVisita||'',// F = DataVisita
-    d.assistido,        // G = TipoAssistido
-    nm,                 // H = NomeAssistido
-    d.sexo==='Feminino'?'F':'M', // I = Sexo
-    tel,                // J = Tel
-    d.integ?'S':'N',    // K = Integrar
-    d.integ?'':($('ed-mot')?$('ed-mot').value:''), // L = MotivoNao
-    obs,                // M = Obs
-    orig.semana||''     // N = Semana
-  ];
+  // Editar apenas colunas seguras — col B (CarimboDataHora) é preservada pelo backend
+  // Enviamos só as colunas que podem mudar: G,H,I,J,K,L,M
+  const camposEdit = {
+    nome:       nm,
+    tel:        tel,
+    obs:        obs,
+    assistido:  d.assistido,
+    sexo:       d.sexo==='Feminino'?'F':'M',
+    integrar:   d.integ?'S':'N',
+    motivo:     d.integ?'':($('ed-mot')?$('ed-mot').value:''),
+    semana:     orig.semana||''
+  };
   load('Salvando...');
   try {
     await callScript({
       acao:  'editarDecisao',
       linha: orig.linha,
-      dados: encodeURIComponent(JSON.stringify(vals))
+      dados: encodeURIComponent(JSON.stringify(camposEdit))
     });
     unload();
     $('sh-edit-dec').classList.remove('on');
