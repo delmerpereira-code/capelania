@@ -112,21 +112,43 @@ function naSemanAtual(str) {
 // ═══════════════════════════════════════
 // API via JSONP — funciona sem CORS
 // ═══════════════════════════════════════
-function callScript(params) {
-  return new Promise((ok, er) => {
-    const cb = '_cb' + Date.now() + Math.floor(Math.random()*9999);
-    const sc = document.createElement('script');
-    const timer = setTimeout(() => {
-      cleanup(); er(new Error('Timeout — verifique o Apps Script'));
-    }, 20000);
-    function cleanup() { clearTimeout(timer); delete window[cb]; if(sc.parentNode) sc.remove(); }
-    window[cb] = data => { cleanup(); ok(data||{}); };
-    sc.onerror = () => { cleanup(); er(new Error('Erro ao chamar Apps Script')); };
-    const qs = Object.entries({...params, callback:cb})
-      .map(([k,v]) => encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
-    sc.src = SCRIPT + '?' + qs;
-    document.head.appendChild(sc);
-  });
+function callScript(params, _retry) {
+  // Tenta fetch primeiro (mais confiável em mobile), fallback para JSONP
+  const qs = Object.entries(params)
+    .map(([k,v]) => encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+  const url = SCRIPT + '?' + qs;
+
+  return fetch(url, {redirect:'follow'})
+    .then(r => r.json())
+    .catch(() => {
+      // Fallback JSONP se fetch falhar (CORS em alguns ambientes)
+      return new Promise((ok, er) => {
+        const cb = '_cb' + Date.now() + Math.floor(Math.random()*9999);
+        const sc = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          if(!_retry) {
+            // Uma segunda tentativa automática após 3s
+            callScript(params, true).then(ok).catch(er);
+          } else {
+            er(new Error('Sem resposta do servidor. Verifique sua conexão.'));
+          }
+        }, 25000);
+        function cleanup() { clearTimeout(timer); delete window[cb]; if(sc.parentNode) sc.remove(); }
+        window[cb] = data => { cleanup(); ok(data||{}); };
+        sc.onerror = () => {
+          cleanup();
+          if(!_retry) {
+            setTimeout(() => callScript(params, true).then(ok).catch(er), 2000);
+          } else {
+            er(new Error('Erro ao conectar. Verifique sua internet e tente novamente.'));
+          }
+        };
+        const qsCb = qs + '&callback=' + encodeURIComponent(cb);
+        sc.src = SCRIPT + '?' + qsCb;
+        document.head.appendChild(sc);
+      });
+    });
 }
 
 async function lerUsuarios() {
