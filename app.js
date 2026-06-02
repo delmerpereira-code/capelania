@@ -2365,18 +2365,23 @@ async function loadRelHistorico() {
       const corBorda = c.alerta ? '#ffcccc' : 'var(--g2)';
       const corPct = c.pctGeral>=80?'#27ae60':c.pctGeral>=50?'#e67e22':'#c0392b';
 
-      // Mini gráfico de barras por semana
+      // Mini gráfico de barras por semana — verde=integradas / vermelho=pendentes
       const maxTotal = Math.max(...lista.map(x=>Math.max(...x.historico.map(h=>h.total))),1);
       const barras = semanas.map(s=>{
         const h = c.historico.find(x=>x.semana===s)||{total:0,integradas:0,saldo:0};
-        const altTotal = h.total>0?Math.max(4,Math.round((h.total/maxTotal)*28)):0;
+        const altTotal = h.total>0?Math.max(6,Math.round((h.total/maxTotal)*32)):0;
         const altInteg = h.total>0?Math.round((h.integradas/h.total)*altTotal):0;
-        const corB = h.total===0?'var(--g2)':h.saldo===0?'#27ae60':h.saldo<=1?'#e67e22':'#c0392b';
+        const altSaldo = altTotal - altInteg;
         return `<div style="display:flex;flex-direction:column;align-items:center;gap:1px;flex:1">
-          <div style="width:100%;height:${altTotal}px;background:var(--g2);border-radius:3px 3px 0 0;position:relative;overflow:hidden">
-            <div style="position:absolute;bottom:0;width:100%;height:${altInteg}px;background:${corB};border-radius:2px"></div>
+          <div style="width:100%;height:${altTotal}px;border-radius:3px 3px 0 0;overflow:hidden;display:flex;flex-direction:column-reverse">
+            ${h.total===0
+              ? `<div style="width:100%;height:4px;background:var(--g2);border-radius:2px"></div>`
+              : `${altInteg>0?`<div style="width:100%;height:${altInteg}px;background:#27ae60"></div>`:''}
+                 ${altSaldo>0?`<div style="width:100%;height:${altSaldo}px;background:#e74c3c"></div>`:''}`
+            }
           </div>
-          <div style="font-size:9px;color:var(--g4)">${s}</div>
+          <div style="font-size:9px;color:var(--g4);margin-top:2px">${s}</div>
+          ${h.total>0?`<div style="font-size:8px;color:var(--g5)">${h.integradas}/${h.total}</div>`:''}
         </div>`;
       }).join('');
 
