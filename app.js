@@ -2240,69 +2240,87 @@ async function loadRelSemana() {
   const ls = $('rel-conteudo');
   ls.innerHTML = '<div class="empty"><div class="ei">⏳</div><p>Carregando...</p></div>';
   try {
-    const dados = await callScript({acao:'lerRelatorioSemana'});
-    if(dados.erro){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>${dados.erro}</p></div>`; return; }
-    const lista = dados.values || [];
-    const semAtual = dados.semana || '';
+    const d = await callScript({acao:'lerRelatorioSemana'});
+    if(d.erro){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>${d.erro}</p></div>`; return; }
 
-    if(!lista.length){
-      ls.innerHTML='<div class="empty"><div class="ei">✅</div><p>Todas as decisões desta semana foram integradas!</p></div>';
-      return;
-    }
+    const total    = d.total    || 0;
+    const totalS   = d.totalS   || 0;
+    const totalN   = d.totalN   || 0;
+    const integ    = d.integradas|| 0;
+    const pend     = d.pendentes || 0;
+    const pctInteg = d.pctInteg  || 0;
+    const sexos    = d.sexos     || {M:0,F:0,pctM:0,pctF:0};
+    const motivos  = d.motivos   || [];
+    const sem      = d.semana    || '';
 
-    const totalPend = lista.reduce((s,c)=>s+c.saldo,0);
-    const totalDec  = lista.reduce((s,c)=>s+c.total,0);
-    const totalInteg= lista.reduce((s,c)=>s+c.integradas,0);
-    const pctGeral  = totalDec>0?Math.round((totalInteg/totalDec)*100):0;
+    const corInteg = pctInteg>=80?'#27ae60':pctInteg>=50?'#e67e22':'#c0392b';
 
     let html = `
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">
-        <div style="background:var(--g2);border-radius:10px;padding:10px;text-align:center">
-          <div style="font-size:22px;font-weight:700;color:var(--navy)">${totalDec}</div>
-          <div style="font-size:11px;color:var(--g5)">Decisões</div>
-        </div>
-        <div style="background:${totalPend>0?'#fff3f3':'var(--g2)'};border-radius:10px;padding:10px;text-align:center;border:${totalPend>0?'1.5px solid #ffb3b3':'none'}">
-          <div style="font-size:22px;font-weight:700;color:${totalPend>0?'#c0392b':'var(--navy)'}">${totalPend}</div>
-          <div style="font-size:11px;color:var(--g5)">Pendentes</div>
-        </div>
-        <div style="background:var(--g2);border-radius:10px;padding:10px;text-align:center">
-          <div style="font-size:22px;font-weight:700;color:${pctGeral>=80?'#27ae60':'#e67e22'}">${pctGeral}%</div>
-          <div style="font-size:11px;color:var(--g5)">Integrado</div>
-        </div>
-      </div>`;
+      <div style="font-size:11px;color:var(--g5);text-align:right;margin-bottom:8px">Semana ${sem}</div>
 
-    lista.forEach(c => {
-      const cor = c.saldo===0 ? '#27ae60' : c.saldo<=2 ? '#e67e22' : '#c0392b';
-      const ico = c.saldo===0 ? '✅' : c.saldo<=2 ? '⚠️' : '🚨';
-      html += `
-        <div style="background:var(--bg);border:1.5px solid ${c.saldo>0?'#ffcccc':'var(--g2)'};border-radius:12px;margin-bottom:10px;overflow:hidden">
-          <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer" onclick="this.parentElement.querySelector('.rel-pend').style.display=this.parentElement.querySelector('.rel-pend').style.display==='none'?'block':'none'">
-            <div style="font-size:20px">${ico}</div>
-            <div style="flex:1;min-width:0">
-              <div style="font-weight:700;font-size:15px;color:var(--navy)">${c.integrador}</div>
-              <div style="font-size:12px;color:var(--g5);margin-top:2px">
-                ${c.total} decisão${c.total!==1?'ões':''} · ${c.integradas} integrada${c.integradas!==1?'s':''} · <span style="color:${cor};font-weight:700">${c.saldo} pendente${c.saldo!==1?'s':''}</span>
-              </div>
+      <!-- KPIs principais -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+        <div style="background:var(--g2);border-radius:10px;padding:10px;text-align:center">
+          <div style="font-size:24px;font-weight:700;color:var(--navy)">${total}</div>
+          <div style="font-size:11px;color:var(--g5)">Total decisões</div>
+        </div>
+        <div style="background:var(--g2);border-radius:10px;padding:10px">
+          <div style="display:flex;justify-content:space-around">
+            <div style="text-align:center">
+              <div style="font-size:18px;font-weight:700;color:#5b8dee">♂ ${sexos.pctM}%</div>
+              <div style="font-size:10px;color:var(--g5)">${sexos.M} homens</div>
             </div>
-            <div style="background:${cor};color:#fff;border-radius:99px;font-size:13px;font-weight:700;padding:4px 12px">${c.pct}%</div>
+            <div style="text-align:center">
+              <div style="font-size:18px;font-weight:700;color:#e57eb3">♀ ${sexos.pctF}%</div>
+              <div style="font-size:10px;color:var(--g5)">${sexos.F} mulheres</div>
+            </div>
           </div>
-          ${c.pendentes.length>0?`
-          <div class="rel-pend" style="display:none;border-top:1px solid var(--g2);padding:10px 14px">
-            ${c.pendentes.map(p=>`
-              <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:0.5px solid var(--g2)">
-                <div style="flex:1;min-width:0">
-                  <div style="font-size:13px;font-weight:600;color:var(--navy)">${p.nome||'Sem nome'}</div>
-                  <div style="font-size:11px;color:var(--g5)">${p.dataVisita}${p.obs?' · '+p.obs:''}</div>
-                </div>
-                ${p.tel?`<a href="https://api.whatsapp.com/send?phone=55${p.tel.replace(/\D/g,'')}" target="_blank" style="background:#25D366;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;text-decoration:none">WhatsApp</a>`:''}
-              </div>`).join('')}
-          </div>`:''}
-        </div>`;
-    });
+        </div>
+      </div>
+
+      <!-- Integráveis (S) -->
+      <div style="background:var(--bg);border:1.5px solid var(--g2);border-radius:12px;margin-bottom:10px;padding:12px 14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div style="font-weight:700;font-size:14px;color:var(--navy)">✅ Integráveis</div>
+          <div style="font-size:12px;color:var(--g5)">${totalS} decisões</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px">
+          <div style="background:var(--g2);border-radius:8px;padding:8px;text-align:center">
+            <div style="font-size:18px;font-weight:700;color:#27ae60">${integ}</div>
+            <div style="font-size:10px;color:var(--g5)">Integradas</div>
+          </div>
+          <div style="background:${pend>0?'#fff3f3':'var(--g2)'};border-radius:8px;padding:8px;text-align:center;border:${pend>0?'1px solid #ffb3b3':'none'}">
+            <div style="font-size:18px;font-weight:700;color:${pend>0?'#c0392b':'var(--navy)'}">${pend}</div>
+            <div style="font-size:10px;color:var(--g5)">Pendentes</div>
+          </div>
+          <div style="background:var(--g2);border-radius:8px;padding:8px;text-align:center">
+            <div style="font-size:18px;font-weight:700;color:${corInteg}">${pctInteg}%</div>
+            <div style="font-size:10px;color:var(--g5)">Integrado</div>
+          </div>
+        </div>
+        <div style="height:6px;background:var(--g2);border-radius:99px;overflow:hidden">
+          <div style="height:100%;width:${Math.max(2,pctInteg)}%;background:${corInteg};border-radius:99px;transition:width .4s"></div>
+        </div>
+      </div>
+
+      <!-- Não integráveis (N) -->
+      <div style="background:var(--bg);border:1.5px solid var(--g2);border-radius:12px;padding:12px 14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:${motivos.length?'10px':'0'}">
+          <div style="font-weight:700;font-size:14px;color:var(--navy)">🚫 Não integráveis</div>
+          <div style="font-size:12px;color:var(--g5)">${totalN} decisões</div>
+        </div>
+        ${motivos.length ? motivos.map(m => `
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:0.5px solid var(--g2)">
+            <div style="flex:1;font-size:13px;color:var(--navy)">${m.motivo}</div>
+            <div style="font-size:12px;color:var(--g5)">${m.qtd}x</div>
+            <div style="background:#f0f4ff;color:#1a2744;border-radius:20px;font-size:11px;font-weight:700;padding:2px 8px">${m.pct}%</div>
+          </div>`).join('') : '<div style="font-size:12px;color:var(--g5)">Nenhum registro não integrável esta semana.</div>'}
+      </div>`;
 
     ls.innerHTML = html;
   } catch(e){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>Erro: ${e.message}</p></div>`; }
 }
+
 
 async function loadRelHistorico() {
   const ls = $('rel-conteudo');
@@ -2372,52 +2390,74 @@ function relAba(aba, btn) {
 
 async function loadRelPresenca() {
   const ls = $('rel-conteudo');
+  // Só líder vê presença
+  if((S.user.perfil||'').toLowerCase() !== 'líder' && (S.user.perfil||'').toLowerCase() !== 'lider'){
+    ls.innerHTML='<div class="empty"><div class="ei">🔒</div><p>Disponível apenas para líderes.</p></div>';
+    return;
+  }
   ls.innerHTML = '<div class="empty"><div class="ei">⏳</div><p>Carregando...</p></div>';
   try {
-    const dados = await callScript({acao:'lerRelatorioPresenca', semana:'atual'});
-    if(dados.erro){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>${dados.erro}</p></div>`; return; }
-    const lista = dados.values || [];
+    const d = await callScript({acao:'lerRelatorioPresenca', semana:'atual'});
+    if(d.erro){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>${d.erro}</p></div>`; return; }
+    const lista   = d.values   || [];
+    const semanas = d.semanas  || [];
 
     if(!lista.length){
-      ls.innerHTML='<div class="empty"><div class="ei">📋</div><p>Nenhuma presença registrada esta semana.</p></div>';
+      ls.innerHTML='<div class="empty"><div class="ei">📋</div><p>Nenhum dado de presença disponível.</p></div>';
       return;
     }
 
-    let html = '';
+    // KPI geral
+    let html = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+        <div style="background:var(--g2);border-radius:10px;padding:10px;text-align:center">
+          <div style="font-size:22px;font-weight:700;color:var(--navy)">${d.presGeral||0}/${d.totalGeral||0}</div>
+          <div style="font-size:11px;color:var(--g5)">Presentes / Total</div>
+        </div>
+        <div style="background:var(--g2);border-radius:10px;padding:10px;text-align:center">
+          <div style="font-size:22px;font-weight:700;color:${(d.pctGeral||0)>=80?'#27ae60':'#e67e22'}">${d.pctGeral||0}%</div>
+          <div style="font-size:11px;color:var(--g5)">% geral</div>
+        </div>
+      </div>`;
+
+    // Grade por equipe
     lista.forEach(eq => {
-      const cor = eq.pct >= 80 ? '#27ae60' : eq.pct >= 60 ? '#e67e22' : '#c0392b';
-      const ico = eq.pct >= 80 ? '🟢' : eq.pct >= 60 ? '🟡' : '🔴';
-      const barW = Math.max(4, eq.pct);
+      const semCols = semanas.length;
+      const thSems  = semanas.map(s=>`<th style="min-width:36px;text-align:center;font-size:10px;color:var(--g5);font-weight:600;padding:4px 2px">${s}</th>`).join('');
+      const cor     = eq.pct>=80?'#27ae60':eq.pct>=60?'#e67e22':'#c0392b';
+      const ico     = eq.pct>=80?'🟢':eq.pct>=60?'🟡':'🔴';
+
+      const rows = (eq.membros||[]).map(m => {
+        const cels = (m.semanas||[]).map(s =>
+          `<td style="text-align:center;font-size:14px;padding:4px 2px">${s.presente?'✅':'❌'}</td>`
+        ).join('');
+        return `<tr style="border-bottom:0.5px solid var(--g2)">
+          <td style="font-size:12px;color:var(--navy);padding:5px 6px;white-space:nowrap">${m.nome}</td>
+          ${cels}
+        </tr>`;
+      }).join('');
 
       html += `
-        <div style="background:var(--bg);border:1.5px solid ${eq.alerta?'#ffcccc':'var(--g2)'};border-radius:12px;margin-bottom:10px;overflow:hidden">
-          <div style="padding:12px 14px;cursor:pointer" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-              <div style="font-size:16px">${ico}</div>
-              <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:14px;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${eq.equipe}</div>
-                <div style="font-size:11px;color:var(--g5);margin-top:1px">${eq.datas||'—'}</div>
-              </div>
-              <div style="text-align:right;flex-shrink:0">
-                <div style="font-size:18px;font-weight:700;color:${cor}">${eq.pct}%</div>
-                <div style="font-size:10px;color:var(--g5)">${eq.totalPresentes}/${eq.totalMembros}</div>
-              </div>
+        <div style="background:var(--bg);border:1.5px solid ${eq.alerta?'#ffcccc':'var(--g2)'};border-radius:12px;margin-bottom:12px;overflow:hidden">
+          <div style="padding:10px 14px;display:flex;align-items:center;gap:8px;cursor:pointer"
+               onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+            <div style="font-size:16px">${ico}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:13px;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${eq.equipe}</div>
+              <div style="font-size:11px;color:var(--g5);margin-top:1px">${eq.totalPresentes}/${eq.totalMembros} presentes</div>
             </div>
-            <div style="height:6px;background:var(--g2);border-radius:99px;overflow:hidden">
-              <div style="height:100%;width:${barW}%;background:${cor};border-radius:99px;transition:width .4s"></div>
-            </div>
+            <div style="font-size:16px;font-weight:700;color:${cor}">${eq.pct}%</div>
           </div>
-          <div style="display:none;border-top:1px solid var(--g2)">
-            ${eq.ausentes.length>0?`
-            <div style="padding:10px 14px;background:#fff8f8">
-              <div style="font-size:12px;font-weight:700;color:#c0392b;margin-bottom:6px">❌ Faltaram (${eq.ausentes.length})</div>
-              ${eq.ausentes.map(n=>`<div style="font-size:13px;color:var(--navy);padding:3px 0;border-bottom:0.5px solid var(--g2)">${n}</div>`).join('')}
-            </div>`:''}
-            ${eq.presentesNomes.length>0?`
-            <div style="padding:10px 14px">
-              <div style="font-size:12px;font-weight:700;color:#27ae60;margin-bottom:6px">✅ Presentes (${eq.presentesNomes.length})</div>
-              ${eq.presentesNomes.map(n=>`<div style="font-size:13px;color:var(--navy);padding:3px 0;border-bottom:0.5px solid var(--g2)">${n}</div>`).join('')}
-            </div>`:''}
+          <div style="display:none;overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;font-size:12px">
+              <thead>
+                <tr style="background:var(--g2)">
+                  <th style="text-align:left;padding:4px 6px;font-size:11px;color:var(--g5);font-weight:600">Nome</th>
+                  ${thSems}
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
           </div>
         </div>`;
     });
@@ -2425,6 +2465,7 @@ async function loadRelPresenca() {
     ls.innerHTML = html;
   } catch(e){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>Erro: ${e.message}</p></div>`; }
 }
+
 
 // ═══════════════════════════════════════
 // INTEGRAÇÃO — CHIPS DE EQUIPE (igual ao cadastro)
