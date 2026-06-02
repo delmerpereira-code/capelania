@@ -2291,6 +2291,7 @@ function renderRelatoriosAba() {
   if(S_REL.aba === 'semana') loadRelSemana();
   else if(S_REL.aba === 'historico') loadRelHistorico();
   else if(S_REL.aba === 'presenca') loadRelPresenca();
+  else if(S_REL.aba === 'anual') loadRelAnual();
 }
 
 async function loadRelSemana() {
@@ -2438,6 +2439,90 @@ async function loadRelHistorico() {
           </div>
         </div>`;
     });
+
+    ls.innerHTML = html;
+  } catch(e){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>Erro: ${e.message}</p></div>`; }
+}
+
+async function loadRelAnual() {
+  const ls = $('rel-conteudo');
+  ls.innerHTML = '<div class="empty"><div class="ei">⏳</div><p>Carregando...</p></div>';
+  try {
+    const d = await callScript({acao:'lerRelatorioAnual'});
+    if(d.erro){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>${d.erro}</p></div>`; return; }
+    const anos = d.values || [];
+    if(!anos.length){ ls.innerHTML='<div class="empty"><div class="ei">📊</div><p>Sem dados anuais.</p></div>'; return; }
+
+    const MESES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    const CORES  = ['#4e79a7','#f28e2b'];
+    const maxVal = Math.max(...anos.flatMap(a=>a.meses.map(m=>m.valor)), 1);
+
+    let html = '';
+
+    // KPIs por ano
+    html += `<div style="display:flex;gap:8px;margin-bottom:14px">`;
+    anos.forEach((a,i) => {
+      const cor = CORES[i % CORES.length];
+      html += `<div style="flex:1;background:var(--g2);border-radius:10px;padding:10px;text-align:center;border-top:3px solid ${cor}">
+        <div style="font-size:22px;font-weight:700;color:var(--navy)">${a.total.toLocaleString('pt-BR')}</div>
+        <div style="font-size:11px;color:var(--g5)">${a.ano}</div>
+      </div>`;
+    });
+    html += `</div>`;
+
+    // Gráfico de barras agrupadas por mês
+    html += `<div style="background:var(--bg);border:1.5px solid var(--g2);border-radius:12px;padding:12px 8px;margin-bottom:12px">`;
+    html += `<div style="font-size:12px;font-weight:600;color:var(--navy);margin-bottom:8px;padding:0 4px">Decisões por mês</div>`;
+    // Legenda
+    html += `<div style="display:flex;gap:12px;margin-bottom:8px;padding:0 4px">`;
+    anos.forEach((a,i) => {
+      html += `<div style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--g5)">
+        <div style="width:10px;height:10px;border-radius:2px;background:${CORES[i%CORES.length]}"></div>${a.ano}</div>`;
+    });
+    html += `</div>`;
+    // Barras
+    html += `<div style="display:flex;align-items:flex-end;gap:3px;height:130px">`;
+    MESES.forEach((mes, mi) => {
+      html += `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:0">`;
+      html += `<div style="display:flex;align-items:flex-end;gap:1px;height:110px;width:100%">`;
+      anos.forEach((a, ai) => {
+        const val = a.meses[mi] ? a.meses[mi].valor : 0;
+        const h   = val > 0 ? Math.max(3, Math.round((val/maxVal)*106)) : 2;
+        const cor = val > 0 ? CORES[ai % CORES.length] : 'var(--g2)';
+        html += `<div title="${a.ano} ${mes}: ${val.toLocaleString('pt-BR')}" style="flex:1;height:${h}px;background:${cor};border-radius:2px 2px 0 0"></div>`;
+      });
+      html += `</div>`;
+      html += `<div style="font-size:9px;color:var(--g5);margin-top:2px">${mes}</div>`;
+      html += `</div>`;
+    });
+    html += `</div></div>`;
+
+    // Tabela Jan→Dez
+    html += `<div style="background:var(--bg);border:1.5px solid var(--g2);border-radius:12px;overflow:hidden">`;
+    html += `<div style="font-size:12px;font-weight:600;color:var(--navy);padding:10px 14px;border-bottom:0.5px solid var(--g2)">Detalhamento mensal</div>`;
+    html += `<table style="width:100%;border-collapse:collapse;font-size:12px">`;
+    html += `<thead><tr style="background:var(--g2)">`;
+    html += `<th style="padding:6px 10px;text-align:left;font-size:11px;color:var(--g5);font-weight:600">Mês</th>`;
+    anos.forEach((a,i) => {
+      html += `<th style="padding:6px 10px;text-align:center;font-size:11px;font-weight:700;color:${CORES[i%CORES.length]}">${a.ano}</th>`;
+    });
+    html += `</tr></thead><tbody>`;
+    MESES.forEach((mes, mi) => {
+      html += `<tr style="border-bottom:0.5px solid var(--g2)">`;
+      html += `<td style="padding:6px 10px;color:var(--navy);font-weight:500">${mes}</td>`;
+      anos.forEach(a => {
+        const val = a.meses[mi] ? a.meses[mi].valor : 0;
+        html += `<td style="padding:6px 10px;text-align:center;color:${val>0?'var(--navy)':'var(--g4)'}">${val>0?val.toLocaleString('pt-BR'):'-'}</td>`;
+      });
+      html += `</tr>`;
+    });
+    // Total
+    html += `<tr style="background:var(--g2);font-weight:700">`;
+    html += `<td style="padding:6px 10px;color:var(--navy)">Total</td>`;
+    anos.forEach(a => {
+      html += `<td style="padding:6px 10px;text-align:center;color:var(--navy)">${a.total.toLocaleString('pt-BR')}</td>`;
+    });
+    html += `</tr></tbody></table></div>`;
 
     ls.innerHTML = html;
   } catch(e){ ls.innerHTML=`<div class="empty"><div class="ei">⚠️</div><p>Erro: ${e.message}</p></div>`; }
