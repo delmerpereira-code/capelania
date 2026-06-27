@@ -1862,7 +1862,7 @@ function abrirWpp1() {
   const integrador = d.integrador || d.capelao || S.user?.nome || '';
   const hospital   = d.hospital   || d.equipe  || '';
   const msg = encodeURIComponent(
-    `Oi! Aqui é ${artigo} ${integrador}, da equipe de capelania hospitalar d${artigo} ${hospital}.\n\n` +
+    `Oi! Aqui é ${artigo} ${integrador}, da equipe de capelania hospitalar.\n\n` +
     `Nossa equipe tem orado por você desde então e hoje gostaríamos muito de saber como está sua recuperação!\n\n` +
     `Aproveito para te convidar para o curso gratuito chamado "*Um com Deus*", da Nova Igreja Batista.\n\n` +
     `Este é totalmente gratuito e sem compromisso! 🎁\n\n` +
