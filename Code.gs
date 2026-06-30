@@ -114,6 +114,12 @@ function doGet(e) {
         r={existe:existe}; break;
       case 'lerAniv':
         r = lerAniv_(); break;
+      case 'atualizarRelPresenca':
+        r = setupRelPresenca_(); break;
+      case 'gravarPresenca':
+        r = gravarPresenca_(p); break;
+      case 'verificarPresenca':
+        r = verificarPresenca_(p); break;
       case 'lerResumos':
         r = lerResumos_(); break;
       case 'gravarResumo':
@@ -626,4 +632,146 @@ function lerAniv_() {
     }
     return {values: res};
   } catch(e) { return {erro: e.toString()}; }
+}
+
+// ═══════════════════════════════════════
+// PRESENÇA
+// Aba Presença — colunas:
+// A=ID  B=Data  C=Hora  D=Nome  E=Equipe  F=Matrícula  G=DiaSemana  H=NumSemana
+// ═══════════════════════════════════════
+
+function gravarPresenca_(p) {
+  try {
+    var ss  = SpreadsheetApp.openById(ID);
+    var sh  = ss.getSheetByName('Presença');
+    if(!sh) return {erro: 'Aba Presença não encontrada'};
+
+    var mat  = (p.matricula||'').toString().trim();
+    var data = (p.data||'').toString().trim();
+    var hora = (p.hora||'').toString().trim();
+    var eq   = (p.equipe||'').toString().trim();
+    var nome = (p.nome||'').toString().trim();
+    var sem  = parseInt(p.semana||0);
+
+    // Checar duplicata: mesma matrícula + mesma semana
+    var rows = sh.getDataRange().getValues();
+    for(var i = 1; i < rows.length; i++){
+      var matLinha = (rows[i][5]||'').toString().trim();
+      var semLinha = parseInt(rows[i][7]||0);
+      if(matLinha === mat && semLinha === sem){
+        return {erro:'duplicata', hora:(rows[i][2]||'').toString().trim()};
+      }
+    }
+
+    var id = 'PRE' + Date.now().toString(36).toUpperCase();
+    var diaSem = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'][new Date().getDay()];
+    sh.appendRow([id, data, hora, nome, eq, mat, diaSem, sem]);
+    return {status:'ok'};
+  } catch(e) { return {erro: e.toString()}; }
+}
+
+function verificarPresenca_(p) {
+  try {
+    var ss  = SpreadsheetApp.openById(ID);
+    var sh  = ss.getSheetByName('Presença');
+    if(!sh) return {registrado: false};
+
+    var mat  = (p.matricula||'').toString().trim();
+    var data = (p.data||'').toString().trim();
+    var rows = sh.getDataRange().getValues();
+    for(var i = 1; i < rows.length; i++){
+      var matLinha  = (rows[i][5]||'').toString().trim();
+      var dataLinha = (rows[i][1]||'').toString().trim();
+      if(matLinha === mat && dataLinha === data){
+        return {registrado: true, hora: (rows[i][2]||'').toString().trim()};
+      }
+    }
+    return {registrado: false};
+  } catch(e) { return {registrado: false}; }
+}
+
+// ═══════════════════════════════════════
+// SETUP REL_PRESENÇA
+// Reconstrói as colunas A (Equipe) e B (Nome) a partir do Cadastro
+// e regenera as fórmulas nas colunas de semana (C em diante)
+// ═══════════════════════════════════════
+
+function setupRelPresenca_() {
+  try {
+    var ss = SpreadsheetApp.openById(ID);
+
+    // 1. Ler Cadastro — montar pares [equipe, nome] para membros ativos
+    var cadSh   = ss.getSheetByName('Cadastro');
+    var cadData = cadSh.getDataRange().getValues();
+    var pares   = [];
+
+    for(var i = 1; i < cadData.length; i++){
+      var r    = cadData[i];
+      var sit  = (r[20]||'').toString().trim().toLowerCase();
+      if(sit !== 'ativo') continue;
+      var nome = (r[4]||r[3]||'').toString().trim(); // nomeSoc ou nomeComp
+      var eqs  = (r[18]||'').toString().trim();       // col S = equipes (vírgula)
+      if(!nome || !eqs) continue;
+      eqs.split(',').map(function(e){ return e.trim(); }).filter(Boolean).forEach(function(eq){
+        pares.push([eq, nome]);
+      });
+    }
+
+    // Ordenar: equipe A→Z, depois nome A→Z dentro da equipe
+    pares.sort(function(a, b){
+      var eq = a[0].localeCompare(b[0], 'pt-BR');
+      return eq !== 0 ? eq : a[1].localeCompare(b[1], 'pt-BR');
+    });
+
+    // 2. Abrir Rel_Presença
+    var relSh = ss.getSheetByName('Rel_Presença');
+    if(!relSh) relSh = ss.getSheetByName('Rel_Presenca');
+    if(!relSh) return {erro: 'Aba Rel_Presença não encontrada'};
+
+    var lastCol = Math.max(relSh.getLastColumn(), 3);
+    var lastRow = relSh.getLastRow();
+
+    // 3. Ler cabeçalhos de semana na linha 1 (colunas C em diante = col 3+)
+    var headerRow = relSh.getRange(1, 1, 1, lastCol).getValues()[0];
+    var semCols = []; // [{col: 3, label: 'W26'}, ...] col é 1-indexed
+    for(var c = 2; c < headerRow.length; c++){
+      var h = (headerRow[c]||'').toString().trim();
+      if(/^W\d+$/i.test(h)) semCols.push({col: c+1, label: h});
+    }
+
+    // 4. Limpar de A2 em diante (mantém linha 1 intacta)
+    if(lastRow > 1){
+      relSh.getRange(2, 1, lastRow - 1, lastCol).clearContent();
+    }
+
+    if(!pares.length) return {status:'ok', linhas:0, semanas: semCols.length};
+
+    // 5. Escrever colunas A e B
+    relSh.getRange(2, 1, pares.length, 2).setValues(pares);
+
+    // 6. Regenerar fórmulas nas colunas de semana
+    // Presença: D=Nome, E=Equipe, H=NumSemana
+    // Header "W26" → RIGHT(header,2) = "26" → número da semana
+    semCols.forEach(function(sc){
+      var cl = colLetra_(sc.col);
+      var formulas = pares.map(function(_, idx){
+        var row = idx + 2;
+        return ['=IF(COUNTIFS(Presença!$D:$D,$B'+row+',Presença!$E:$E,$A'+row+',Presença!$H:$H,VALUE(RIGHT('+cl+'$1,2)))>0,"✅","❌")'];
+      });
+      relSh.getRange(2, sc.col, formulas.length, 1).setFormulas(formulas);
+    });
+
+    Logger.log('setupRelPresenca: ' + pares.length + ' linhas, ' + semCols.length + ' semanas');
+    return {status:'ok', linhas: pares.length, semanas: semCols.length};
+  } catch(e) {
+    Logger.log('setupRelPresenca erro: ' + e.toString());
+    return {erro: e.toString()};
+  }
+}
+
+// Converte número de coluna (1-indexed) para letra(s) — ex: 3→"C", 28→"AB"
+function colLetra_(n) {
+  var s = '';
+  while(n > 0){ var r = (n-1)%26; s = String.fromCharCode(65+r)+s; n = Math.floor((n-1)/26); }
+  return s;
 }
