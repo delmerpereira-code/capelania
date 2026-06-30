@@ -478,11 +478,15 @@ function snapshotSemanal() {
     });
     integSheet.getRange(2,1,linhas.length,linhas[0].length).setValues(linhas);
 
-    // 6. Log
+    // 6. Atualizar Rel_Presença — colunas A (Equipe) e B (Nome Social)
+    var resPresenca = setupRelPresenca_();
+    Logger.log('setupRelPresenca: ' + JSON.stringify(resPresenca));
+
+    // 7. Log
     var logSheet = ss.getSheetByName('Log');
     if(logSheet){
       logSheet.appendRow([formatDate_(agora),'SISTEMA','Snapshot Semanal',
-        'Semana visitas: '+semVisitas+' | Redistribuídos: '+pendentes.length,
+        'Semana visitas: '+semVisitas+' | Redistribuídos: '+pendentes.length+' | Presença: '+(resPresenca.linhas||0)+' linhas',
         '','']);
     }
     Logger.log('=== SNAPSHOT CONCLUÍDO: ' + pendentes.length + ' registros ===');
@@ -709,9 +713,11 @@ function setupRelPresenca_() {
       var r    = cadData[i];
       var sit  = (r[20]||'').toString().trim().toLowerCase();
       if(sit !== 'ativo') continue;
-      var nome = (r[4]||r[3]||'').toString().trim(); // nomeSoc ou nomeComp
+      var nomeSoc  = (r[4]||'').toString().trim();    // col E = nomeSoc
+      var nomeComp = (r[3]||'').toString().trim();    // col D = nomeComp (fallback)
+      var nome = nomeSoc || nomeComp;
       var eqs  = (r[18]||'').toString().trim();       // col S = equipes (vírgula)
-      if(!nome || !eqs) continue;
+      if(!nome || !eqs) continue; // só entra se tem nome social e pelo menos uma equipe
       eqs.split(',').map(function(e){ return e.trim(); }).filter(Boolean).forEach(function(eq){
         pares.push([eq, nome]);
       });
