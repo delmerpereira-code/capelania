@@ -2535,10 +2535,27 @@ function relAba(aba, btn) {
   renderRelatoriosAba();
 }
 
+async function atualizarRelPresenca() {
+  if(!confirm('Atualizar lista de equipes e membros na Rel_Presença?\nIsso regrava as colunas A e B com os membros ativos do Cadastro.')) return;
+  load('Atualizando Rel_Presença...');
+  try {
+    const r = await callScript({acao:'atualizarRelPresenca'});
+    unload();
+    if(r.erro){ msg('Erro: '+r.erro,'er'); return; }
+    msg('✅ Rel_Presença atualizada — '+r.linhas+' membros, '+r.semanas+' semanas','ok');
+    // Recarregar a aba para refletir mudanças
+    loadRelPresenca();
+  } catch(e){ unload(); msg('Erro: '+e.message,'er'); }
+}
+
 async function loadRelPresenca() {
   const ls = $('rel-conteudo');
+  const isLider = (S.user.perfil||'').toLowerCase() === 'líder' || (S.user.perfil||'').toLowerCase() === 'lider';
+  // Mostrar/esconder botão de atualizar
+  const btnWrap = $('btn-atualizar-presenca-wrap');
+  if(btnWrap) btnWrap.style.display = isLider ? 'block' : 'none';
   // Só líder vê presença
-  if((S.user.perfil||'').toLowerCase() !== 'líder' && (S.user.perfil||'').toLowerCase() !== 'lider'){
+  if(!isLider){
     ls.innerHTML='<div class="empty"><div class="ei">🔒</div><p>Disponível apenas para líderes.</p></div>';
     return;
   }
