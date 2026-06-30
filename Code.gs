@@ -704,26 +704,23 @@ function setupRelPresenca_() {
   try {
     var ss = SpreadsheetApp.openById(ID);
 
-    // 1. Ler Cadastro — montar pares [equipe, nome] para membros ativos
+    // 1. Ler Cadastro — montar pares [equipe, nomeSoc] para membros ativos com equipe
     var cadSh   = ss.getSheetByName('Cadastro');
     var cadData = cadSh.getDataRange().getValues();
     var pares   = [];
 
     for(var i = 1; i < cadData.length; i++){
-      var r    = cadData[i];
-      var sit  = (r[20]||'').toString().trim().toLowerCase();
-      if(sit !== 'ativo') continue;
-      var nomeSoc  = (r[4]||'').toString().trim();    // col E = nomeSoc
-      var nomeComp = (r[3]||'').toString().trim();    // col D = nomeComp (fallback)
-      var nome = nomeSoc || nomeComp;
-      var eqs  = (r[18]||'').toString().trim();       // col S = equipes (vírgula)
-      if(!nome || !eqs) continue; // só entra se tem nome social e pelo menos uma equipe
+      var r = cadData[i];
+      if((r[20]||'').toString().trim().toLowerCase() !== 'ativo') continue;
+      var nome = (r[4]||r[3]||'').toString().trim(); // nomeSoc, fallback nomeComp
+      var eqs  = (r[18]||'').toString().trim();       // col S = equipes separadas por vírgula
+      if(!nome || !eqs) continue;
       eqs.split(',').map(function(e){ return e.trim(); }).filter(Boolean).forEach(function(eq){
         pares.push([eq, nome]);
       });
     }
 
-    // Ordenar: equipe A→Z, depois nome A→Z dentro da equipe
+    // Ordenar: equipe A→Z, depois nomeSoc A→Z
     pares.sort(function(a, b){
       var eq = a[0].localeCompare(b[0], 'pt-BR');
       return eq !== 0 ? eq : a[1].localeCompare(b[1], 'pt-BR');
@@ -734,41 +731,51 @@ function setupRelPresenca_() {
     if(!relSh) relSh = ss.getSheetByName('Rel_Presenca');
     if(!relSh) return {erro: 'Aba Rel_Presença não encontrada'};
 
-    var lastCol = Math.max(relSh.getLastColumn(), 3);
+    var lastCol = Math.max(relSh.getLastColumn(), 2);
     var lastRow = relSh.getLastRow();
+    var oldRows = Math.max(lastRow - 1, 0); // linhas de dados (sem cabeçalho)
+    var newRows = pares.length;
 
-    // 3. Ler cabeçalhos de semana na linha 1 (colunas C em diante = col 3+)
-    var headerRow = relSh.getRange(1, 1, 1, lastCol).getValues()[0];
-    var semCols = []; // [{col: 3, label: 'W26'}, ...] col é 1-indexed
-    for(var c = 2; c < headerRow.length; c++){
-      var h = (headerRow[c]||'').toString().trim();
-      if(/^W\d+$/i.test(h)) semCols.push({col: c+1, label: h});
+    // 3. Detectar colunas de semana no cabeçalho (linha 1, col C em diante)
+    var headerVals = relSh.getRange(1, 1, 1, lastCol).getValues()[0];
+    var semCols = []; // números de coluna 1-indexed (3, 4, 5...)
+    for(var c = 2; c < headerVals.length; c++){
+      if(/^W\d+$/i.test((headerVals[c]||'').toString().trim())) semCols.push(c + 1);
     }
 
-    // 4. Limpar de A2 em diante (mantém linha 1 intacta)
-    if(lastRow > 1){
-      relSh.getRange(2, 1, lastRow - 1, lastCol).clearContent();
+    // 4. Limpar APENAS colunas A e B — nunca toca nas fórmulas de presença (C+)
+    if(oldRows > 0) relSh.getRange(2, 1, oldRows, 2).clearContent();
+
+    if(!newRows) return {status:'ok', linhas:0, semanas: semCols.length};
+
+    // 5. Escrever A e B com os novos pares
+    relSh.getRange(2, 1, newRows, 2).setValues(pares);
+
+    // 6. Ajustar colunas de semana apenas onde o número de linhas mudou
+    if(semCols.length) {
+      if(newRows > oldRows) {
+        // Linhas novas adicionadas → escrever fórmulas só nas linhas extras
+        var extraInicio = oldRows + 2; // linha 1-indexed da primeira linha nova
+        var extraQtd    = newRows - oldRows;
+        semCols.forEach(function(col){
+          var cl = colLetra_(col);
+          var formulas = [];
+          for(var ri = 0; ri < extraQtd; ri++){
+            var row = extraInicio + ri;
+            formulas.push(['=IF(COUNTIFS(Presença!$D:$D,$B'+row+',Presença!$E:$E,$A'+row+',Presença!$H:$H,VALUE(RIGHT('+cl+'$1,2)))>0,"✅","❌")']);
+          }
+          relSh.getRange(extraInicio, col, extraQtd, 1).setFormulas(formulas);
+        });
+      } else if(newRows < oldRows) {
+        // Linhas removidas → limpar o excesso em TODAS as colunas
+        var removeInicio = newRows + 2;
+        var removeQtd    = oldRows - newRows;
+        relSh.getRange(removeInicio, 1, removeQtd, lastCol).clearContent();
+      }
     }
 
-    if(!pares.length) return {status:'ok', linhas:0, semanas: semCols.length};
-
-    // 5. Escrever colunas A e B
-    relSh.getRange(2, 1, pares.length, 2).setValues(pares);
-
-    // 6. Regenerar fórmulas nas colunas de semana
-    // Presença: D=Nome, E=Equipe, H=NumSemana
-    // Header "W26" → RIGHT(header,2) = "26" → número da semana
-    semCols.forEach(function(sc){
-      var cl = colLetra_(sc.col);
-      var formulas = pares.map(function(_, idx){
-        var row = idx + 2;
-        return ['=IF(COUNTIFS(Presença!$D:$D,$B'+row+',Presença!$E:$E,$A'+row+',Presença!$H:$H,VALUE(RIGHT('+cl+'$1,2)))>0,"✅","❌")'];
-      });
-      relSh.getRange(2, sc.col, formulas.length, 1).setFormulas(formulas);
-    });
-
-    Logger.log('setupRelPresenca: ' + pares.length + ' linhas, ' + semCols.length + ' semanas');
-    return {status:'ok', linhas: pares.length, semanas: semCols.length};
+    Logger.log('Rel_Presenca atualizada: ' + newRows + ' membros.');
+    return {status:'ok', linhas: newRows, semanas: semCols.length};
   } catch(e) {
     Logger.log('setupRelPresenca erro: ' + e.toString());
     return {erro: e.toString()};
