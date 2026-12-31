@@ -223,6 +223,19 @@ html,body{height:100%;overflow:hidden;font-family:'DM Sans',sans-serif;backgroun
 <style>
 .rel-tab-btn{flex:1;padding:8px 4px;border-radius:10px;border:1.5px solid var(--g2);background:none;color:var(--navy);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
 .rel-tab-on{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* ── AVISO DE MUDANÇA PARA O SISTEMA NOVO ── */
+#sc-login{justify-content:flex-start}
+#sc-login::before,#sc-login::after{content:'';margin:auto}
+#sc-login>*{flex-shrink:0}
+.aviso{background:#fffbeb;border:2px solid var(--gold);border-radius:var(--r);padding:14px 16px;font-size:14px;line-height:1.45;color:var(--text)}
+.aviso-t{display:block;font-size:15px;margin-bottom:4px}
+.aviso p+p{margin-top:6px}
+.aviso a{color:var(--blue);font-weight:700;overflow-wrap:anywhere}
+.aviso summary{margin-top:10px;font-weight:700;cursor:pointer}
+.aviso li{margin:6px 0 0 18px}
+#sc-login .aviso{width:100%;max-width:380px;margin-bottom:20px}
+#sc-home .aviso{margin-bottom:16px}
 </style>
 </head>
 <body>
@@ -237,6 +250,7 @@ html,body{height:100%;overflow:hidden;font-family:'DM Sans',sans-serif;backgroun
     <h1>Capelania Nib</h1>
     <p>Ministério Nova Capelania</p>
   </div>
+  <div class="aviso" data-aviso></div>
   <div class="login-box">
     <div class="lerr" id="lerr"></div>
     <div class="lf"><label>Matrícula</label><input type="text" id="lu" placeholder="Ex: 12345" inputmode="numeric" autocomplete="off" onkeydown="if(event.key==='Enter') doLogin()"></div>
@@ -281,6 +295,7 @@ html,body{height:100%;overflow:hidden;font-family:'DM Sans',sans-serif;backgroun
         <div class="ban-chip"><strong id="h-sw"></strong>Semana</div>
       </div>
     </div>
+    <div class="aviso" data-aviso></div>
     <div class="sec-title">Módulos</div>
     <div class="mods" id="mods"></div>
   </div>
@@ -879,6 +894,37 @@ html,body{height:100%;overflow:hidden;font-family:'DM Sans',sans-serif;backgroun
   </div>
 </div>
 
+<script>
+/* Aviso de mudança para o sistema novo. Só informa: não bloqueia nem altera nada. */
+(function () {
+  var PRAZO = new Date('2027-01-03T22:00:00-04:00'); // domingo, 22h, horário de Manaus
+  var NOVO = 'https://delmerpereira-code.github.io/novacapelania/';
+  var LINK = '<a href="' + NOVO + '" target="_blank" rel="noopener">' + NOVO.replace('https://', '').replace('/', '/<wbr>') + '</a>';
+  var INSTALAR =
+    '<details><summary>Como instalar o novo no celular</summary><ul>' +
+    '<li><b>Android:</b> abra o endereço no Chrome, toque em ⋮ e em <b>Adicionar à tela inicial</b>.</li>' +
+    '<li><b>iPhone:</b> abra o endereço no Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</li>' +
+    '</ul></details>';
+  var ANTES =
+    '<strong class="aviso-t">Este sistema vai ser trocado</strong>' +
+    '<p>Use este aqui só até <b>domingo, 03/01, às 22h</b>. A partir de <b>segunda, 04/01</b>, use somente o novo:</p>' +
+    '<p>' + LINK + '</p>' +
+    '<p>Você já pode instalar, mas <b>não lance nada no novo antes de segunda</b>.</p>';
+  var DEPOIS =
+    '<strong class="aviso-t">Este sistema foi encerrado</strong>' +
+    '<p><b>Não lance mais nada aqui.</b> A partir de <b>segunda, 04/01</b>, use somente o novo:</p>' +
+    '<p>' + LINK + '</p>';
+  var atual;
+  function mostrar() {
+    var html = (new Date() < PRAZO ? ANTES : DEPOIS) + INSTALAR;
+    if (html === atual) return;
+    atual = html;
+    document.querySelectorAll('[data-aviso]').forEach(function (el) { el.innerHTML = html; });
+  }
+  mostrar();
+  setInterval(mostrar, 60000);
+})();
+</script>
 <script src="app.js"></script>
 </body>
 </html>
